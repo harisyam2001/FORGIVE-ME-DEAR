@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>For You — A Little Surprise</title>
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0b0f14;
+      --card:#0f1720;
+      --glass: rgba(255,255,255,0.04);
+    }
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial; overflow-x: hidden; overflow-y: auto;} /* Allow scrolling on body */
+
+    /* Canvas covers the screen */
+    canvas#bg{position:fixed;inset:0;z-index:0}
+
+    /* App container */
+    .ui{position:relative;z-index:5;display:grid;place-items:center;min-height:100vh;padding:2rem}
+
+    /* Entry overlay */
+    .entry{
+      position:fixed;inset:0;display:grid;place-items:center;z-index:10;background:linear-gradient(180deg, rgba(3,7,10,0.9), rgba(3,7,10,0.6));backdrop-filter:blur(6px);
+      transition:opacity .6s ease,transform .6s ease;}
+    .entry.hidden{opacity:0;pointer-events:none;transform:translateY(-6px)}
+
+    .love-line{
+      font-family: 'Great Vibes', cursive; font-size: clamp(28px,6vw,96px); letter-spacing:0.02em; text-align:center; 
+      background: linear-gradient(90deg,#ff6b6b,#ffd86b,#7be4ff,#c78bff); -webkit-background-clip:text;background-clip:text;color:transparent;
+      background-size:300% 100%; animation: slide 6s linear infinite;
+      text-shadow: 0 6px 24px rgba(139,49,112,0.18);
+    }
+    @keyframes slide{0%{background-position:0%}50%{background-position:100%}100%{background-position:0%}}
+
+    .enter-btn{margin-top:1.25rem;padding:10px 18px;border-radius:999px;border:1px solid rgba(255,255,255,0.08);background:transparent;color:#fff;font-weight:600;cursor:pointer; transition: transform 0.2s, background 0.2s;}
+    .enter-btn:hover{background:rgba(255,255,255,0.1); transform: scale(1.05);}
+    .enter-btn:active{transform: scale(0.95);}
+
+    /* Main panel */
+    .panel{width:min(1100px,94vw);min-height:64vh;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:16px;padding:20px;box-shadow:0 10px 40px rgba(2,6,10,0.6);display:flex;gap:18px;align-items:stretch; position: relative;}
+    .left{flex:1;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center}
+    .right{width:360px;padding:14px;border-left:1px solid rgba(255,255,255,0.03);display:flex;flex-direction:column;gap:12px; position: relative;}
+
+    /* Mute Button Styles */
+    .mute-btn {
+      position: absolute;
+      top: 10px; right: 10px;
+      background: rgba(255,255,255,0.1);
+      border: none;
+      border-radius: 50%;
+      width: 32px; height: 32px;
+      cursor: pointer;
+      display: grid; place-items: center;
+      z-index: 20;
+      color: #fff;
+      font-size: 14px;
+    }
+    .mute-btn:hover { background: rgba(255,255,255,0.2); }
+
+    /* Mobile responsiveness: stack columns for small screens */
+    @media (max-width: 800px) {
+      .panel {flex-direction: column; height: auto; min-height: 80vh; padding: 10px;}
+      .right {width: 100%; border-left: none; border-top: 1px solid rgba(255,255,255,0.03); padding: 10px 0;}
+      .ui {padding: 10px;}
+    }
+
+    .nav{display:flex;gap:8px}
+    .nav button{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 12px;border-radius:10px;color:#cfe7ff;cursor:pointer}
+    .nav button:hover{background:rgba(255,255,255,0.05)}
+
+    /* SLIDESHOW STYLES (9:16 Ratio) */
+    .slideshow-message {
+      text-align: center;
+      margin-bottom: 15px;
+      font-size: 16px;
+      font-weight: 300;
+      color: #d1e7ff;
+    }
+    .slideshow-container {
+      width: 100%;
+      /* Adjust max-width for better mobile display */
+      max-width: min(90vw, 360px); 
+      aspect-ratio: 9 / 16;
+      position: relative;
+      margin: 0 auto;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      background: #000;
+    }
+
+    .slide-list {
+      list-style: none;
+      padding: 0; margin: 0;
+      position: relative;
+      width: 100%; height: 100%;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 1s ease-in-out;
+    }
+    .slide.active { opacity: 1; }
+    .slide img { width: 100%; height: 100%; object-fit: cover; }
+
+    .letter{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:18px;border-radius:10px;max-height:60vh;overflow:auto}
+    .typed{font-family:Georgia,serif;font-size:16px;line-height:1.6;color:#f3f7ff}
+
+    .burst-heart {
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      pointer-events: none; z-index: 200; font-size: 24px;
+    }
+
+    .small{font-size:12px;color:rgba(255,255,255,0.45)}
+
+  </style>
+</head>
+<body>
+  <audio id="bgMusic" loop>
+    <source src="song.mp3" type="audio/mpeg">
+  </audio>
+
+  <canvas id="bg"></canvas>
+
+  <div class="entry" id="entry">
+    <div style="text-align:center">
+      <div class="love-line">FORGIVE ME Anu  ❤️ ❤</div>
+      <button class="enter-btn" id="enterBtn">Enter</button>
+    </div>
+  </div>
+
+  <div class="ui">
+    <div class="panel">
+      <button class="mute-btn" id="muteBtn" title="Mute/Unmute">🔊</button>
+
+      <div class="left">
+        <h2 style="margin:0;font-weight:600;font-family:'Great Vibes:',cursive;font-size:64px;margin-bottom:12px;">For my ANU —</h2>
+        <p style="margin:6px 0 18px;color:rgba(255,255,255,0.6)">DEEP FROM MY HEART I AM SORRY DEAR ❤️</p>
+      </div>
+
+      <div class="right">
+        <div class="nav">
+          <button data-target="home">Home</button>
+          <button data-target="gallery">Gallery</button>
+          <button data-target="letter">Letter</button>
+        </div>
+
+        <div id="pages" style="margin-top:8px;display:flex;flex-direction:column;gap:10px">
+          <div id="home" class="page" style="display:block">
+            <div class="small">I made this little website just for you Anu.</div>
+            <div style="height:8px"></div>
+            <div class="small">Turn up the volume 🎵</div>
+          </div>
+
+          <div id="gallery" class="page" style="display:none">
+            
+            <div class="slideshow-message">
+               I LOVE U ALOT DEAR AND FORGIVE ME MY LOVE I cant bear to see you sad because of me....FORGIVE ME DEAR...
+            </div>
+            
+            <div class="slideshow-container">
+                <ul class="slide-list" id="slideList">
+                    <li class="slide active"><img src="images/photo1.jpg" alt="1"></li>
+                    <li class="slide"><img src="images/photo2.jpg" alt="2"></li>
+                    <li class="slide"><img src="images/photo3.jpg" alt="3"></li>
+                    <li class="slide"><img src="images/photo4.jpg" alt="4"></li>
+                    <li class="slide"><img src="images/photo5.jpg" alt="5"></li>
+                    <li class="slide"><img src="images/photo6.jpg" alt="6"></li>
+                    <li class="slide"><img src="images/photo7.jpg" alt="7"></li>
+                    <li class="slide"><img src="images/photo8.jpg" alt="8"></li>
+                    <li class="slide"><img src="images/photo9.jpg" alt="9"></li>
+                    <li class="slide"><img src="images/photo10.jpg" alt="10"></li>
+                </ul>
+            </div>
+            <div style="text-align:center; margin-top:5px;" class="small">HOPE YOU LIKE THIS</div>
+          </div>
+
+          <div id="letter" class="page" style="display:none">
+            <div class="letter">
+              <div style="font-family:'Great Vibes',cursive;font-size:28px;margin-bottom:8px">For MY ANU —</div>
+              <div class="typed" id="letterText"></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="flex:1"></div>
+        <div class="small">Made with love For U ANU</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------------- Canvas heart animation ----------------
+    const canvas = document.getElementById('bg');
+    const ctx = canvas.getContext('2d');
+    let W = canvas.width = innerWidth;
+    let H = canvas.height = innerHeight;
+
+    window.addEventListener('resize', ()=>{W = canvas.width = innerWidth; H = canvas.height = innerHeight});
+
+    function heartPoints(scale=1, offsetX=0, offsetY=0, resolution=200, phase=0){
+      const pts = [];
+      for(let i=0;i<resolution;i++){
+        const t = (i / resolution) * Math.PI * 2 + phase;
+        const x = 16*Math.pow(Math.sin(t),3);
+        const y = 13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t);
+        pts.push([offsetX + x*scale, offsetY - y*scale]);
+      }
+      return pts;
+    }
+
+    function drawHeart(x,y,scale,fill,alpha,shadow){
+      const pts = heartPoints(scale, x, y, 240, 0);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if(shadow){ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 18}
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const particles = [];
+    for(let i=0;i<28;i++){
+      particles.push({x:Math.random()*W,y:Math.random()*H,scale:10+Math.random()*30,phase:Math.random()*Math.PI*2,spd:0.001+Math.random()*0.003,alpha:0.08+Math.random()*0.18})
+    }
+
+    let beatSpeed = 1.0; 
+    let start = null;
+
+    function render(ts){
+      if(!start) start=ts;
+      const t = (ts-start)/1000;
+      ctx.clearRect(0,0,W,H);
+      const g = ctx.createLinearGradient(0,0,0,H);
+      g.addColorStop(0,'rgba(6,8,12,0.18)');
+      g.addColorStop(1,'rgba(0,0,0,0.3)');
+      ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+      for(let p of particles){
+        p.phase += p.spd * beatSpeed;
+        const bx = p.x + Math.sin(t*0.6 + p.phase)*30;
+        const by = p.y + Math.cos(t*0.4 + p.phase)*20;
+        const hue = 340 + Math.sin(p.phase*3 + t)*50;
+        drawHeart(bx,by,p.scale,`hsl(${hue} 90% 62% / 0.9)`,p.alpha,false);
+      }
+
+      const beat = (1 + 0.12*Math.sin(t*3*beatSpeed));
+      const centerX = W/2; const centerY = H/2 - 30;
+      
+      for(let i=5;i>0;i--){
+        drawHeart(centerX,centerY,260*beat*(1 + i*0.02),`rgba(255,80,120,${0.06/i})`,0.8,true);
+      }
+      drawHeart(centerX,centerY,240*beat,'linear-gradient(90deg,#ff6b6b,#ff9ec7)',1,true);
+
+      requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+
+    // ---------------- Music Logic ----------------
+    const audio = document.getElementById('bgMusic');
+    const muteBtn = document.getElementById('muteBtn');
+
+    muteBtn.addEventListener('click', ()=>{
+      if(audio.muted){
+        audio.muted = false;
+        muteBtn.textContent = '🔊'; // Sound On Icon
+      } else {
+        audio.muted = true;
+        muteBtn.textContent = '🔇'; // Mute Icon
+      }
+    });
+
+    // ---------------- Entry & Heart Burst ----------------
+    const entry = document.getElementById('entry');
+    const enterBtn = document.getElementById('enterBtn');
+
+    if(enterBtn && entry) {
+      enterBtn.addEventListener('click', ()=>{
+        // 1. Trigger the Heart Burst
+        createHeartBurst();
+        
+        // 2. Play Audio 
+        audio.volume = 0.5; 
+        audio.play().catch(e => console.log("Audio play failed:", e));
+
+        // 3. Hide entry
+        entry.classList.add('hidden'); 
+        setTimeout(()=>entry.style.display='none',700)
+      });
+    }
+
+    function createHeartBurst() {
+      const colors = ['#ff6b6b', '#ffd86b', '#7be4ff', '#ff9ec7', '#ffffff'];
+      for(let i=0; i<30; i++) {
+        const h = document.createElement('div');
+        h.innerText = '❤️';
+        h.className = 'burst-heart';
+        h.style.color = colors[Math.floor(Math.random() * colors.length)];
+        h.style.left = '50%';
+        h.style.top = '50%';
+        const angle = Math.random() * Math.PI * 2;
+        const velocity = 100 + Math.random() * 250;
+        const tx = Math.cos(angle) * velocity;
+        const ty = Math.sin(angle) * velocity;
+        h.animate([
+          { transform: 'translate(-50%, -50%) scale(0)', opacity: 1 },
+          { transform: `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) scale(${0.5 + Math.random()})`, opacity: 0 }
+        ], { duration: 1000 + Math.random()*500, easing: 'cubic-bezier(0, .9, .57, 1)' }).onfinish = () => h.remove();
+        document.body.appendChild(h);
+      }
+    }
+
+    // ---------------- Slideshow Logic ----------------
+    let slideIndex = 0;
+    const slideList = document.getElementById('slideList');
+    
+    function showSlides() {
+      if(!slideList) return;
+      const slides = slideList.querySelectorAll('.slide');
+      if(slides.length === 0) return;
+      
+      // Remove active class from all
+      slides.forEach(slide => slide.classList.remove('active'));
+      
+      // Increment index (looping)
+      slideIndex++;
+      if (slideIndex > slides.length) {slideIndex = 1}    
+      
+      // Add active class to current
+      slides[slideIndex-1].classList.add('active');
+      
+      // Change image every 3 seconds
+      setTimeout(showSlides, 3000); 
+    }
+
+    // ---------------- Pages Navigation ----------------
+    document.querySelectorAll('.nav button').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const tgt = btn.dataset.target;
+        document.querySelectorAll('.page').forEach(p=>p.style.display='none');
+        document.getElementById(tgt).style.display='block';
+        
+        // If gallery is opened, start slideshow
+        if(tgt === 'gallery' && !window.slideshowStarted){
+          showSlides();
+          window.slideshowStarted = true;
+        }
+      })
+    });
+
+    // ---------------- Letter typing ----------------
+    const letterText = `DEAR ANU,I want to tell you that I care for u cant see u angry or sad because of me.I want to make your face glow with hapiness and not sadness.So dear if I made you sad please forgive me dear.I am truly sorry Anu.If What I have told U made you sad I am deeply sorry dear it was not even my Intention i only wanted to see you happy and I thought you are not being happy because of me thats why i told all that.So sweetheart again this is a misunderstanding hope you will forgive me dear.LOVE YOU Always dear...`;
+    function typeLetter(){
+      const el = document.getElementById('letterText');
+      if(!el) return;
+      el.textContent='';
+      let i=0;
+      const step = ()=>{
+        if(i>=letterText.length) return;
+        const ch = letterText[i++];
+        el.textContent += ch === '\\n' ? '\\n\\n' : ch;
+        setTimeout(step, 18 + Math.random()*40);
+      };
+      step();
+    }
+    document.querySelectorAll('.nav button').forEach(b=>{
+      b.addEventListener('click', ()=>{ if(b.dataset.target==='letter') setTimeout(typeLetter,300); });
+    });
+    
+    // Set first slide active on load
+    document.addEventListener('DOMContentLoaded', () => {
+        if(slideList) {
+            const firstSlide = slideList.querySelector('.slide');
+            if (firstSlide) firstSlide.classList.add('active');
+        }
+    });
+
+  </script>
+</body>
+</html>
